@@ -53,6 +53,21 @@ async function streamOpenAI({ apiKey, model, system, turns, imageDataUrl, maxTok
   return full;
 }
 
+// Claude 5 models think by default, and thinking counts toward max_tokens. Low effort
+// keeps the overlay fast; the headroom stops a reply from ending before any text.
+// Older models reject `effort` or do not think by default, so they keep the plain cap.
+function anthropicLimits(model, maxTokens) {
+  if (!/^claude-[a-z]+-5\b/.test(model || '')) return { max_tokens: maxTokens };
+  return { max_tokens: maxTokens + 2048, output_config: { effort: 'low' } };
+}
+
+// Safety classifiers can decline a harmless request. These models can retry it on another
+// Claude model on the server; Haiku and older models cannot, so they send nothing extra.
+function anthropicFallback(model) {
+  if (!/^claude-(opus-5|sonnet-5-[56])\b/.test(model || '')) return { body: {}, options: {} };
+  return { body: { fallbacks: 'default' }, options: { headers: { 'anthropic-beta': 'server-side-fallback-2026-07-01' } } };
+}
+
 async function streamAnthropic({ apiKey, model, system, turns, imageDataUrl, maxTokens, onToken }) {
   const Anthropic = require('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey });
@@ -67,11 +82,16 @@ async function streamAnthropic({ apiKey, model, system, turns, imageDataUrl, max
     }
     return { role: t.role, content: t.text };
   });
-  const stream = await client.messages.create({ model, max_tokens: maxTokens, system, messages, stream: true });
+  const fallback = anthropicFallback(model);
+  const stream = await client.messages.create({ model, ...anthropicLimits(model, maxTokens), ...fallback.body, system, messages, stream: true }, fallback.options);
   let full = '';
+  let stop = null;
   for await (const ev of stream) {
     if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') { full += ev.delta.text; onToken(ev.delta.text); }
+    else if (ev.type === 'message_delta' && ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason;
   }
+  if (stop === 'refusal') throw new Error('Claude declined this request. Rephrase it, or switch provider in Settings.');
+  if (!full && stop === 'max_tokens') throw new Error('Claude ran out of tokens before it wrote a reply. Try again.');
   return full;
 }
 
@@ -107,7 +127,11 @@ function createLLM(settings) {
   if (provider === 'gemini' && /^gemini-1\.5\-/.test(model || '')) {
     model = 'gemini-2.0-flash';
   }
-  if (!model) model = provider === 'gemini' ? 'gemini-2.0-flash' : (provider === 'openai' ? 'gpt-4o-mini' : 'claude-3-5-haiku-latest');
+  // Saved settings can still hold the retired Claude 3.5 defaults, which now return 404.
+  if (provider === 'anthropic' && /^claude-3-5-(haiku|sonnet)/.test(model || '')) {
+    model = /haiku/.test(model) ? 'claude-haiku-5-5' : 'claude-opus-5-6';
+  }
+  if (!model) model = provider === 'gemini' ? 'gemini-2.0-flash' : (provider === 'openai' ? 'gpt-4o-mini' : 'claude-haiku-5-5');
   const maxTokens = settings.smart ? 1400 : 700;
 
   return {
@@ -127,4 +151,4 @@ function createLLM(settings) {
   };
 }
 
-module.exports = { createLLM, formatProviderErrorMessage };
+module.exports = { createLLM, formatProviderErrorMessage, anthropicLimits, anthropicFallback };

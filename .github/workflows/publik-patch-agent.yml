@@ -26,7 +26,7 @@ on:
         required: false
       model:
         description: "Model to use"
-        default: claude-opus-5
+        default: claude-opus-5-6
 
 permissions:
   contents: write
@@ -58,7 +58,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
-          model: ${{ github.event.client_payload.model || inputs.model || 'claude-opus-5' }}
+          model: ${{ github.event.client_payload.model || inputs.model || 'claude-opus-5-6' }}
           # Bounded so a confused run cannot spend the afternoon and the budget.
           claude_args: "--max-turns 40"
           prompt: |

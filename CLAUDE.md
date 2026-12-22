@@ -10,7 +10,7 @@ Open-source Electron overlay: screen, mic and system audio go to an LLM (OpenAI,
 
 ## Commands
 - `npm install` then `npm start` - run from source (`electron .`).
-- `npm test` - `node --test test/*.test.js` (5 files: applink, profile-context, prompts, resume-context, wav).
+- `npm test` - `node --test test/*.test.js` (6 files: applink, llm, profile-context, prompts, resume-context, wav).
 - `npm run dist:mac` / `npm run dist:win` - build a zip; `npm run pack` - unpacked dir build.
 - No lint or format script exists.
 - `verify.js` is an ad-hoc string-order check on `renderer/renderer.js`, not part of `npm test`.

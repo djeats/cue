@@ -25,7 +25,7 @@ const DEFAULTS = {
   windowY: null,
   models: {
     openai: { fast: 'gpt-4o-mini', smart: 'gpt-4o' },
-    anthropic: { fast: 'claude-3-5-haiku-latest', smart: 'claude-3-5-sonnet-latest' },
+    anthropic: { fast: 'claude-haiku-5-5', smart: 'claude-opus-5-6' },
     gemini: { fast: 'gemini-2.0-flash', smart: 'gemini-2.0-flash' }
   }
 };
